@@ -3,7 +3,7 @@ export class BasePage {
     this.page = page;
   }
 
-  async open(path = '/') {
-    await this.page.goto(path);
+  async open(path = '/', options) {
+    await this.page.goto(path, options);
   }
 }

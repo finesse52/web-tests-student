@@ -1,5 +1,8 @@
 export async function login(request, credentials) {
-  const response = await request.post('/api/v1/auth/login', { data: credentials });
+  const response = await request.post('/api/v1/auth/login', {
+    data: credentials,
+    timeout: 40_000,
+  });
 
   if (!response.ok()) {
     throw new Error(`Ошибка входа через API: ${response.status()}`);
