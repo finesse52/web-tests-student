@@ -23,6 +23,14 @@ export class AdvertisementListPage extends BasePage {
   favoriteButton(id) {
     return this.card(id).locator('[data-marker="favorite-button"]');
   }
+
+  async toggleFavorite(id) {
+    await this.favoriteButton(id).click();
+  }
+
+  favoriteState(id) {
+    return this.favoriteButton(id).getAttribute('data-favorited');
+  }
 }
 
 export class CatalogPage extends AdvertisementListPage {
@@ -34,6 +42,11 @@ export class CatalogPage extends AdvertisementListPage {
   async search(title) {
     await this.searchInput.fill(title);
     await this.searchInput.press('Enter');
+  }
+
+  async addToFavorites({ id, title }) {
+    await this.search(title);
+    await this.toggleFavorite(id);
   }
 
   searchResultLabel(title) {

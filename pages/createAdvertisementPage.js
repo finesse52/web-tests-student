@@ -1,6 +1,8 @@
 import { BasePage } from './basePage.js';
 
 export class CreateAdvertisementPage extends BasePage {
+  static path = '/advertisements/create';
+
   constructor(page) {
     super(page);
     this.form = page.locator('[data-marker="create-ad-form"]');
@@ -15,11 +17,15 @@ export class CreateAdvertisementPage extends BasePage {
   }
 
   async open() {
-    await super.open('/advertisements/create', { waitUntil: 'domcontentloaded' });
+    await super.open(CreateAdvertisementPage.path, { waitUntil: 'domcontentloaded' });
   }
 
   error(message) {
     return this.form.getByText(message, { exact: true });
+  }
+
+  photoPreviewSource() {
+    return this.photoPreviews.getAttribute('src');
   }
 
   async fill({ title, description, price, quantity }, photoPath) {

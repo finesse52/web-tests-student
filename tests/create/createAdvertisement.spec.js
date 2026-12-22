@@ -7,8 +7,6 @@ import { LoginPage } from '../../pages/loginPage.js';
 import { MainPage } from '../../pages/mainPage.js';
 import { ProfilePage } from '../../pages/profilePage.js';
 
-const createPath = '/advertisements/create';
-
 async function expectFormError(form, message) {
   await expect(form.form).toContainText(message);
   await expect(form.error(message)).toBeVisible();
@@ -34,7 +32,7 @@ test('C1: опубликованное объявление видно в про
   const { status, advertisement, error } = await publicationRequests[0];
   if (error) throw error;
   expect(status, 'Статус ответа на публикацию объявления').toBe(201);
-  await expect(authedPage).not.toHaveURL(createPath);
+  await expect(authedPage).not.toHaveURL(CreateAdvertisementPage.path);
 
   await mainPage.openProfile();
   await profile.openMyAdvertisements();
@@ -46,19 +44,16 @@ test('C1: опубликованное объявление видно в про
   await expect(catalog.cardTitle({ id: advertisement.id, title: ad.title })).toBeVisible();
   await catalog.openAdvertisement(advertisement.id);
 
-  await expect(authedPage).toHaveURL(`/advertisements/${advertisement.id}`);
+  await expect(authedPage).toHaveURL(AdvertisementPage.path(advertisement.id));
   await expect(detail.title).toHaveText(ad.title);
   await expect(detail.description).toHaveText(ad.description);
-
-  const price = new Intl.NumberFormat('ru-RU').format(ad.price).replace(/\s/g, '\\s?');
-  await expect(detail.price).toHaveText(new RegExp(`^${price}(?:[.,]00)?\\s*₽$`));
-  await expect(detail.quantity).toHaveText(new RegExp(`^\\D*${ad.quantity}\\D*$`));
+  await expect(detail.price).toHaveText(AdvertisementPage.pricePattern(ad.price));
+  await expect(detail.quantity).toHaveText(AdvertisementPage.quantityPattern(ad.quantity));
 
   expect(advertisement.photos?.[0]?.url, 'URL загруженной фотографии').toBeTruthy();
-  const photo = detail.photo(ad.title);
-  await expect(photo).toBeVisible();
-  await photo.scrollIntoViewIfNeeded();
-  await expect.poll(() => photo.evaluate((image) => image.naturalWidth), {
+  await expect(detail.photo(ad.title)).toBeVisible();
+  await detail.scrollToPhoto(ad.title);
+  await expect.poll(() => detail.photoWidth(ad.title), {
     message: 'Загруженная фотография должна открываться на странице объявления',
   }).toBeGreaterThan(0);
 });
@@ -75,7 +70,7 @@ test('C2: пустая форма показывает три ошибки и о
   await expectFormError(form, 'Добавьте описание');
   await expectFormError(form, 'Загрузите хотя бы одну фотографию');
   await expect(form.form).toBeVisible();
-  await expect(authedPage).toHaveURL(createPath);
+  await expect(authedPage).toHaveURL(CreateAdvertisementPage.path);
   expect(publicationRequests, 'Запрос публикации пустой формы').toHaveLength(0);
 });
 
@@ -85,7 +80,7 @@ test('C3: гостя со страницы публикации переводи
 
   await form.open();
 
-  await expect(page).toHaveURL(/\/auth\/login(?:\?.*)?$/);
+  await expect(page).toHaveURL(LoginPage.urlPattern);
   await expect(login.heading).toBeVisible();
 });
 
@@ -108,11 +103,11 @@ for (const { name, overrides, message } of [
     await form.open();
     await form.fill(ad, testPhotoPath);
     await expect(form.photoPreviews).toHaveCount(1);
-    const preview = await form.photoPreviews.getAttribute('src');
+    const preview = await form.photoPreviewSource();
     await form.submit();
 
     await expectFormError(form, message);
-    await expect(authedPage).toHaveURL(createPath);
+    await expect(authedPage).toHaveURL(CreateAdvertisementPage.path);
     await expect(form.form).toBeVisible();
     await expect(form.titleInput).toHaveValue(ad.title);
     await expect(form.descriptionInput).toHaveValue(ad.description);
@@ -120,7 +115,9 @@ for (const { name, overrides, message } of [
     await expect(form.quantityInput).toBeVisible();
     await expect(form.quantityInput).toHaveValue(String(ad.quantity));
     await expect(form.photoPreviews).toBeVisible();
-    await expect(form.photoPreviews).toHaveAttribute('src', preview);
+    await expect.poll(() => form.photoPreviewSource(), {
+      message: 'Фото должно остаться в форме после ошибки',
+    }).toBe(preview);
     expect(publicationRequests, 'Форма с ошибкой отправила запрос публикации').toHaveLength(0);
   });
 }

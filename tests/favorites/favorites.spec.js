@@ -3,24 +3,16 @@ import { advertisementData } from '../../helpers/advertisements.js';
 import { CatalogPage } from '../../pages/advertisementListPage.js';
 import { FavoritesPage } from '../../pages/favoritesPage.js';
 
-async function expectFavoriteState(button, selected) {
-  await expect(button).toBeVisible();
-  await expect(button, 'Состояние сердечка в карточке объявления')
-    .toHaveAttribute('data-favorited', String(selected));
-}
-
-async function addToFavorites(catalog, { id, title }) {
-  await catalog.search(title);
-  const button = catalog.favoriteButton(id);
-
-  await expectFavoriteState(button, false);
-  await button.click();
-  await expectFavoriteState(button, true);
+async function expectFavoriteState(list, id, selected) {
+  await expect(list.favoriteButton(id)).toBeVisible();
+  await expect.poll(() => list.favoriteState(id), {
+    message: `Состояние сердечка у объявления ${id}`,
+  }).toBe(String(selected));
 }
 
 async function expectFavoriteCard(favorites, advertisement) {
   await expect(favorites.cardTitle(advertisement)).toBeVisible();
-  await expectFavoriteState(favorites.favoriteButton(advertisement.id), true);
+  await expectFavoriteState(favorites, advertisement.id, true);
 }
 
 test('F1: у гостя без избранных объявлений видна пустая страница', async ({ page }) => {
@@ -29,7 +21,8 @@ test('F1: у гостя без избранных объявлений видн�
   await favorites.open();
 
   await expect(favorites.heading).toBeVisible();
-  await expect(favorites.emptyMessage).toBeVisible();
+  await expect(favorites.heading).toHaveText('Избранное');
+  await expect(favorites.emptyState, 'Видно сообщение о пустом избранном').toBeVisible();
   await expect(favorites.cards).toHaveCount(0);
 });
 
@@ -41,7 +34,10 @@ test('F2: гость добавляет объявление из каталог
   const favorites = new FavoritesPage(page);
 
   await catalog.open();
-  await addToFavorites(catalog, ad);
+  await catalog.search(ad.title);
+  await expectFavoriteState(catalog, ad.id, false);
+  await catalog.toggleFavorite(ad.id);
+  await expectFavoriteState(catalog, ad.id, true);
   await favorites.open();
 
   await expectFavoriteCard(favorites, ad);
@@ -55,10 +51,10 @@ test('F3: после обновления избранного карточка 
   const favorites = new FavoritesPage(page);
 
   await catalog.open();
-  await addToFavorites(catalog, ad);
+  await catalog.addToFavorites(ad);
   await favorites.open();
   await expectFavoriteCard(favorites, ad);
-  await page.reload();
+  await favorites.reload();
 
   await expectFavoriteCard(favorites, ad);
 });
@@ -71,17 +67,17 @@ test('F4: удаление карточки из избранного сбрас
   const favorites = new FavoritesPage(page);
 
   await catalog.open();
-  await addToFavorites(catalog, ad);
+  await catalog.addToFavorites(ad);
   await favorites.open();
   await expectFavoriteCard(favorites, ad);
-  await favorites.favoriteButton(ad.id).click();
+  await favorites.toggleFavorite(ad.id);
 
-  await expect(favorites.emptyMessage).toBeVisible();
+  await expect(favorites.emptyState).toBeVisible();
   await expect(favorites.cards).toHaveCount(0);
 
   await catalog.open();
   await catalog.search(ad.title);
-  await expectFavoriteState(catalog.favoriteButton(ad.id), false);
+  await expectFavoriteState(catalog, ad.id, false);
 });
 
 test('F5: поиск без совпадений скрывает карточки, а очистка возвращает обе', async ({
@@ -93,14 +89,14 @@ test('F5: поиск без совпадений скрывает карточк
   const favorites = new FavoritesPage(page);
 
   await catalog.open();
-  await addToFavorites(catalog, first);
-  await addToFavorites(catalog, second);
+  await catalog.addToFavorites(first);
+  await catalog.addToFavorites(second);
   await favorites.open();
   await expectFavoriteCard(favorites, first);
   await expectFavoriteCard(favorites, second);
 
   await favorites.search('Несуществующий товар');
-  await expect(favorites.emptyMessage).toBeVisible();
+  await expect(favorites.emptyState).toBeVisible();
   await expect(favorites.cards).toHaveCount(0);
 
   await favorites.search('');
